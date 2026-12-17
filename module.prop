@@ -1,0 +1,7 @@
+id=force_mtp
+name=Force MTP
+version=v1.2
+versionCode=3
+author=ibralyam
+description=Force USB MTP on cable attach. Logs why it works or fails.
+updateJson=https://raw.githubusercontent.com/ibralyam/Force-MTP/main/update.json
