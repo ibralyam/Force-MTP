@@ -1,0 +1,48 @@
+#!/sbin/sh
+OUTFD=$2;ZIP=$3;R=${FMTP_ROOT:-};T=/tmp/fmtp_zip;B=/tmp/fmtp_inst.buf
+[ -n "$R" ]&&{ T=$R/tmp_zip;B=$R/install.buf;}
+IL=$R/data/local/tmp/forcemtp_install.log;: >$B
+up(){ [ -n "$R" ]&&echo "$1"&&return;echo "ui_print $1">>/proc/self/fd/$OUTFD;echo ui_print>>/proc/self/fd/$OUTFD;}
+il(){ echo "$(date '+%m-%d %H:%M:%S') $*">>$B;}
+say(){ up "$1";il "$1";}
+fl(){ mkdir -p $R/data/local/tmp 2>/dev/null;cat $B>>$IL 2>/dev/null;}
+ab(){ say "! FAILED: $1";[ -n "$2" ]&&say "! Hint: $2";fl;exit 1;}
+say "*****************************"
+say "   Force MTP v1.2 | @ibralyam"
+say " github.com/ibralyam/Force-MTP"
+say "*****************************"
+il "zip=$ZIP recovery=$(getprop ro.twrp.version 2>/dev/null) device=$(getprop ro.product.device 2>/dev/null)"
+rm -rf $T;mkdir -p $T
+unzip -o "$ZIP" -d $T >/dev/null 2>&1||ab "unzip failed" "zip damaged, redownload"
+[ -f $T/forcemtp.sh ]||ab "zip corrupt" "redownload"
+[ -z "$R" ]&&for p in /data /vendor /system /system_root;do mount $p 2>/dev/null;done
+DO=1
+[ -z "$R" ]&&! grep -q ' /data ' /proc/mounts 2>/dev/null&&{ DO=0;say "! /data not mounted (encrypted? unlock/decrypt in recovery)";}
+il "mounts: $(grep -E ' /(data|vendor|system|system_root) ' /proc/mounts 2>/dev/null|awk '{print $2"="$3"("$4")"}'|cut -d, -f1|tr '\n' ' ')"
+AV=;for p in $R/system/build.prop $R/system/system/build.prop $R/vendor/build.prop;do [ -f $p ]&&AV="$AV [$p: android=$(grep '^ro.build.version.release=' $p|head -n1|cut -d= -f2) sdk=$(grep '^ro.build.version.sdk=' $p|head -n1|cut -d= -f2)]";done
+il "android info:${AV:- none readable}"
+MG=;{ [ -d $R/data/adb/magisk ]||[ -f $R/data/adb/magisk.db ];}&&MG=Magisk;[ -d $R/data/adb/ksu ]&&MG=KernelSU;[ -d $R/data/adb/ap ]&&MG=APatch
+if [ -n "$MG" ];then
+M=$R/data/adb/modules/force_mtp
+say "- Root manager found: $MG";say "- Install as module"
+rm -rf $M;mkdir -p $M||ab "cannot write /data/adb/modules" "is /data mounted rw?"
+for f in module.prop service.sh forcemtp.sh uninstall.sh;do cp $T/$f $M/$f||ab "copy $f failed" "no space on /data?";done
+chmod 755 $M $M/*.sh;chmod 644 $M/module.prop;chown -R 0:0 $M 2>/dev/null
+say "- OK: /data/adb/modules/force_mtp";say "- Reboot system.";say "- Log   : /data/local/tmp/forcemtp.log";say "- Status: /data/local/tmp/forcemtp.status"
+fl;rm -rf $T;exit 0
+fi
+[ $DO = 0 ]&&say "- Could not check for root manager (data unmounted)"
+say "- No root manager detected";say "- Install init service"
+tt(){ W=;[ -d $1 ]||{ W="not mounted/missing";return 1;};[ -d $1/etc ]||{ W="no etc dir (wrong root?)";return 1;};mount -o rw,remount $1 2>/dev/null;touch $1/.fm_w 2>/dev/null||{ W="read-only (erofs / dynamic partition / verity)";return 1;};rm -f $1/.fm_w;}
+TG=;for c in $R/vendor $R/system/system $R/system_root/system $R/system;do
+if tt $c;then TG=$c;case $c in */vendor)BP=/vendor/bin/forcemtp.sh;CX=u:object_r:vendor_file:s0;;*)BP=/system/bin/forcemtp.sh;CX=u:object_r:system_file:s0;;esac;il "target $c: writable";break;else say "- skip ${c#$R}: $W";fi
+done
+[ -z "$TG" ]&&ab "no writable vendor/system" "install Magisk/KernelSU/APatch then reflash, or make /vendor writable"
+say "- Target: ${TG#$R}"
+mkdir -p $TG/bin $TG/etc/init||ab "mkdir failed"
+cp $T/forcemtp.sh $TG/bin/forcemtp.sh||ab "copy script failed"
+sed "s#@BIN@#$BP#" $T/standalone/forcemtp.rc.in >$TG/etc/init/forcemtp.rc||ab "write rc failed"
+chmod 755 $TG/bin/forcemtp.sh;chmod 644 $TG/etc/init/forcemtp.rc;chown 0:0 $TG/bin/forcemtp.sh $TG/etc/init/forcemtp.rc 2>/dev/null
+chcon $CX $TG/bin/forcemtp.sh $TG/etc/init/forcemtp.rc 2>/dev/null&&il "chcon $CX ok"||say "- WARN chcon failed (ok if SELinux permissive)"
+say "- OK: init service installed";say "- Reboot system.";say "- Needs permissive SELinux for best result";say "- Log   : /data/local/tmp/forcemtp.log";say "- Status: /data/local/tmp/forcemtp.status"
+fl;rm -rf $T;exit 0
