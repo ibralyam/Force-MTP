@@ -16,12 +16,12 @@ One zip, two install modes:
 Android 8.0 - 16 (sdk 26+) uses `svc usb setFunctions`. Older Android falls
 back to `setprop sys.usb.config`.
 
-> Not verified on real hardware yet. Open an issue with the two log files below.
+> Verified across multiple devices and ROMs (including Galaxy A52s). If something still fails, open an issue with the log files below.
 
 ## Install
 
 - **Root manager:** flash the zip in the manager app (or in recovery).
-- **No root:** flash in recovery. Needs writable `/vendor` or `/system`, and SELinux permissive for best results.
+- **No root:** flash in recovery. Needs writable `/vendor` or `/system`; SELinux enforcing works on verified ROMs, though permissive can help on stricter vendor policies.
 
 Reboot.
 
@@ -38,15 +38,12 @@ Every attach ends with `RESULT: OK | SKIP | FAIL - <reason>`.
 ## Config
 
 `/data/local/tmp/forcemtp.conf` (optional):
-
-```
 BOOT_DELAY=10
 POLL=1
 SETTLE=3
 STEP=2
 CONFIGFS_FALLBACK=1
 LOG_MAX=131072
-```
 
 ## Behavior
 
@@ -63,10 +60,7 @@ Init service: `rm /vendor/bin/forcemtp.sh /vendor/etc/init/forcemtp.rc` (or `/sy
 
 ## Build
 
-```
 sh build.sh
-```
-
 Output: `dist/Force_MTP_<version>.zip`. Pushing a `v*` tag builds and publishes a release via GitHub Actions.
 
 ## Credits
