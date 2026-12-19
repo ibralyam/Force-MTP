@@ -7,10 +7,25 @@ il(){ echo "$(date '+%m-%d %H:%M:%S') $*">>$B;}
 say(){ up "$1";il "$1";}
 fl(){ mkdir -p $R/data/local/tmp 2>/dev/null;cat $B>>$IL 2>/dev/null;}
 ab(){ say "! FAILED: $1";[ -n "$2" ]&&say "! Hint: $2";fl;exit 1;}
-say "*****************************"
-say "   Force MTP v1.2 | @ibralyam"
-say " github.com/ibralyam/Force-MTP"
-say "*****************************"
+up ""
+up "  #####  ###  ####   #### #####"
+up "  #     #   # #   # #     #"
+up "  ####  #   # ####  #     ####"
+up "  #     #   # #  #  #     #"
+up "  #      ###  #   #  #### #####"
+up ""
+up "        #   # ##### ####"
+up "        ## ##   #   #   #"
+up "        # # #   #   ####"
+up "        #   #   #   #"
+up "        #   #   #   #"
+up ""
+up "  ----------------------------"
+up "  USB MTP forcer  |  v1.4.1"
+up "  by @ibralyam"
+up "  github.com/ibralyam/Force-MTP"
+up ""
+il "Force MTP v1.4.1 by ibralyam github.com/ibralyam/Force-MTP"
 il "zip=$ZIP recovery=$(getprop ro.twrp.version 2>/dev/null) device=$(getprop ro.product.device 2>/dev/null)"
 rm -rf $T;mkdir -p $T
 unzip -o "$ZIP" -d $T >/dev/null 2>&1||ab "unzip failed" "zip damaged, redownload"
@@ -26,9 +41,10 @@ if [ -n "$MG" ];then
 M=$R/data/adb/modules/force_mtp
 say "- Root manager found: $MG";say "- Install as module"
 rm -rf $M;mkdir -p $M||ab "cannot write /data/adb/modules" "is /data mounted rw?"
-for f in module.prop service.sh forcemtp.sh uninstall.sh;do cp $T/$f $M/$f||ab "copy $f failed" "no space on /data?";done
+for f in module.prop service.sh forcemtp.sh uninstall.sh action.sh report.sh;do cp $T/$f $M/$f||ab "copy $f failed" "no space on /data?";done
 chmod 755 $M $M/*.sh;chmod 644 $M/module.prop;chown -R 0:0 $M 2>/dev/null
 say "- OK: /data/adb/modules/force_mtp";say "- Reboot system.";say "- Log   : /data/local/tmp/forcemtp.log";say "- Status: /data/local/tmp/forcemtp.status"
+say "- Report: Action button, or su -c sh /data/adb/modules/force_mtp/report.sh"
 fl;rm -rf $T;exit 0
 fi
 [ $DO = 0 ]&&say "- Could not check for root manager (data unmounted)"
@@ -41,8 +57,9 @@ done
 say "- Target: ${TG#$R}"
 mkdir -p $TG/bin $TG/etc/init||ab "mkdir failed"
 cp $T/forcemtp.sh $TG/bin/forcemtp.sh||ab "copy script failed"
+cp $T/report.sh $TG/bin/forcemtp-report.sh||ab "copy report failed"
 sed "s#@BIN@#$BP#" $T/standalone/forcemtp.rc.in >$TG/etc/init/forcemtp.rc||ab "write rc failed"
-chmod 755 $TG/bin/forcemtp.sh;chmod 644 $TG/etc/init/forcemtp.rc;chown 0:0 $TG/bin/forcemtp.sh $TG/etc/init/forcemtp.rc 2>/dev/null
-chcon $CX $TG/bin/forcemtp.sh $TG/etc/init/forcemtp.rc 2>/dev/null&&il "chcon $CX ok"||say "- WARN chcon failed (ok if SELinux permissive)"
-say "- OK: init service installed";say "- Reboot system.";say "- Needs permissive SELinux for best result";say "- Log   : /data/local/tmp/forcemtp.log";say "- Status: /data/local/tmp/forcemtp.status"
+chmod 755 $TG/bin/forcemtp.sh $TG/bin/forcemtp-report.sh;chmod 644 $TG/etc/init/forcemtp.rc;chown 0:0 $TG/bin/forcemtp.sh $TG/bin/forcemtp-report.sh $TG/etc/init/forcemtp.rc 2>/dev/null
+chcon $CX $TG/bin/forcemtp.sh $TG/bin/forcemtp-report.sh $TG/etc/init/forcemtp.rc 2>/dev/null&&il "chcon $CX ok"||say "- WARN chcon failed (ok if SELinux permissive)"
+say "- OK: init service installed";say "- Reboot system.";say "- Needs permissive SELinux for best result";say "- Report: su -c forcemtp-report.sh";say "- Log   : /data/local/tmp/forcemtp.log";say "- Status: /data/local/tmp/forcemtp.status"
 fl;rm -rf $T;exit 0
